@@ -20,13 +20,62 @@ const App = () => {
 
   const handleCalculate = () => {
     try {
-      const result = eval(
-        currentNumber
-          .replace(/x/g, "*")
-          .replace(/–/g, "-")
-          .replace(/\+/g, "+")
-          .replace(/\//g, "/"),
-      );
+      const expr = currentNumber
+        .replace(/x/g, "*")
+        .replace(/–/g, "-")
+        .replace(/\+/g, "+")
+        .replace(/\//g, "/");
+
+      const tokens = expr.match(/(\d+(?:\.\d+)?|[+\-*/()])/g);
+      if (!tokens || tokens.join("") !== expr.replace(/\s+/g, "")) {
+        throw new Error("Invalid expression");
+      }
+
+      let i = 0;
+      const parseExpr = () => {
+        let value = parseTerm();
+        while (tokens[i] === "+" || tokens[i] === "-") {
+          const op = tokens[i++];
+          const right = parseTerm();
+          value = op === "+" ? value + right : value - right;
+        }
+        return value;
+      };
+      const parseTerm = () => {
+        let value = parseFactor();
+        while (tokens[i] === "*" || tokens[i] === "/") {
+          const op = tokens[i++];
+          const right = parseFactor();
+          value = op === "*" ? value * right : value / right;
+        }
+        return value;
+      };
+      const parseFactor = () => {
+        if (tokens[i] === "-") {
+          i++;
+          return -parseFactor();
+        }
+        if (tokens[i] === "+") {
+          i++;
+          return parseFactor();
+        }
+        if (tokens[i] === "(") {
+          i++;
+          const value = parseExpr();
+          if (tokens[i] !== ")") throw new Error("Missing )");
+          i++;
+          return value;
+        }
+        const num = Number(tokens[i++]);
+        if (Number.isNaN(num)) throw new Error("Invalid number");
+        return num;
+      };
+
+      const result = parseExpr();
+      if (i !== tokens.length || !Number.isFinite(result)) {
+        throw new Error("Invalid expression");
+      }
+
       setLastResult(String(result));
       setCurrentNumber(String(result));
     } catch (error) {
